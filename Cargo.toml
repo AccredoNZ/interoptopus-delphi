@@ -1,0 +1,29 @@
+[workspace]
+members = [
+    "crates/backend_delphi",
+    "crates/delphi_types",
+    "crates/delphi_macros",
+    "proof",
+    "runner-template",
+    "examples/zlib-rs-delphi",
+]
+resolver = "3"
+
+[workspace.package]
+authors = ["AccredoNZ"]
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/AccredoNZ/interoptopus-delphi"
+homepage = "https://github.com/AccredoNZ/interoptopus-delphi"
+rust-version = "1.97"
+version = "0.1.0"
+
+[workspace.dependencies]
+interoptopus = { version = "=0.16.6", default-features = false }
+interoptopus_proc_impl = "=0.16.6"
+interoptopus_delphi = { path = "crates/backend_delphi", version = "0.1.0" }
+interoptopus_delphi_types = { path = "crates/delphi_types", version = "0.1.0" }
+proc-macro2 = "1.0.95"
+quote = "1.0.40"
+serde = "1.0.219"
+syn = "2.0.104"

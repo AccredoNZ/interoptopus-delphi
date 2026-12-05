@@ -1,0 +1,11 @@
+[package]
+name = "interoptopus-safety-docs-repro"
+version = "0.1.0"
+edition = "2024"
+publish = false
+[workspace]
+[features]
+ffi = []
+macro-generated = []
+[dependencies]
+interoptopus = { version = "=0.16.6", features = ["macros"] }

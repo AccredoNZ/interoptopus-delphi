@@ -1,0 +1,22 @@
+[package]
+name = "zlib-rs-delphi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "generate"
+path = "generate.rs"
+
+[dependencies]
+interoptopus = { workspace = true, features = ["macros"] }
+interoptopus_delphi.workspace = true
+interoptopus_delphi_types.workspace = true
+zlib-rs = { version = "=0.6.8", default-features = false, features = ["std", "rust-allocator"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(delphi_allocator)"] }

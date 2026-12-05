@@ -1,0 +1,17 @@
+[
+  {"symbol":"rust_add","source":"src/kit/useful.rs:2"},
+  {"symbol":"rust_work","source":"src/kit/useful.rs:7"},
+  {"symbol":"rust_scale","source":"src/kit/useful.rs:20"},
+  {"symbol":"rust_half","source":"src/kit/useful.rs:25"},
+  {"symbol":"rust_measure_make","source":"src/kit/useful.rs:36"},
+  {"symbol":"rust_tls_tick","source":"src/kit/stack.rs:45"},
+  {"symbol":"rust_tls_address","source":"src/kit/stack.rs:54"},
+  {"symbol":"rust_force_panic","source":"src/kit/stack.rs:59"},
+  {"symbol":"rust_stack_inner","source":"src/kit/stack.rs:69,99"},
+  {"symbol":"rust_stack_outer","source":"src/kit/stack.rs:80,107"},
+  {"symbol":"rust_stack_probe","source":"src/kit/stack.rs:90,115"},
+  {"symbol":"rust_stack_end_marker","source":"src/kit/stack.rs:116"},
+  {"symbol":"rust_unwind_start","source":"../../rust4delphi/source/prepare_rust.py:68, prepared table marker"},
+  {"symbol":"rust_unwind_end","source":"../../rust4delphi/source/prepare_rust.py:68, prepared table marker"},
+  {"symbol":"rust_eh_personality","source":"rustc 1.97.0 library/std/src/sys/personality/mod.rs:27, MSVC aborting stub"}
+]

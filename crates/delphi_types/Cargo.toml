@@ -1,0 +1,21 @@
+[package]
+name = "interoptopus_delphi_types"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Same-bits Delphi carrier types for the Interoptopus Delphi backend."
+
+readme = "README.md"
+keywords = ["delphi", "ffi", "bindings", "interoptopus"]
+categories = ["development-tools::ffi"]
+
+[dependencies]
+interoptopus.workspace = true
+interoptopus_delphi_macros = { path = "../delphi_macros", version = "0.1.0" }
+
+[dev-dependencies]
+interoptopus = { workspace = true, features = ["macros"] }

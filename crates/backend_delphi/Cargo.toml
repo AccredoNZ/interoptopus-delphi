@@ -1,0 +1,27 @@
+[package]
+name = "interoptopus_delphi"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Delphi declaration backend for Interoptopus 0.16.6."
+
+readme = "README.md"
+keywords = ["delphi", "ffi", "bindings", "interoptopus"]
+categories = ["development-tools::ffi"]
+
+[dependencies]
+interoptopus.workspace = true
+serde = { version = "1.0.219", features = ["derive"], optional = true }
+
+[features]
+default = []
+serde = ["dep:serde", "interoptopus/serde"]
+
+
+[dev-dependencies]
+interoptopus = { workspace = true, features = ["macros", "serde"] }
+interoptopus_delphi_types.workspace = true

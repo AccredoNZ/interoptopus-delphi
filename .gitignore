@@ -1,0 +1,12 @@
+/target/
+/build-*/
+/cargo-suite/
+__pycache__/
+*.log
+*.dcu
+*.exe
+*.obj
+*.o
+*.lib
+*.pdb
+*.map

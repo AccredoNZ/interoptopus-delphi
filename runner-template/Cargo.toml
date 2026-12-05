@@ -1,0 +1,18 @@
+[package]
+name = "interoptopus-delphi-runner"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+interoptopus.workspace = true
+interoptopus_delphi.workspace = true
+interoptopus-delphi-proof = { path = "../proof" }
+
+[features]
+stale-api = ["interoptopus-delphi-proof/stale-api"]
+unregistered-export = ["interoptopus-delphi-proof/unregistered-export"]
+async-type = ["interoptopus-delphi-proof/async-type"]
+registered-export = ["interoptopus-delphi-proof/registered-export"]

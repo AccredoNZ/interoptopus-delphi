@@ -1,0 +1,23 @@
+[package]
+name = "interoptopus-delphi-proof"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "interoptopus_delphi_proof"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[features]
+stale-api = []
+unregistered-export = []
+registered-export = ["unregistered-export"]
+async-type = []
+
+[dependencies]
+interoptopus = { workspace = true, features = ["macros"] }
+interoptopus_delphi_types.workspace = true
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(delphi_allocator)'] }
