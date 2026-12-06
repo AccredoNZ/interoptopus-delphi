@@ -33,4 +33,4 @@ cargo publish -p interoptopus_delphi --locked
 
 Wait for each package to become available in the registry before publishing its dependent. The types crate depends on the macros crate; the backend uses the types crate in its tests. Before initial publication, a registry-only dry run of a dependent cannot resolve an unpublished sibling. Verify those packages against the staged sibling packages without changing the release manifests.
 
-After publication, check all three docs.rs builds, remove the first-release notice from the root README, and submit the reviewed upstream README and website patch. Do not submit links to unpublished packages as if they were available.
+After publication, check all three docs.rs builds and submit the reviewed upstream README and website patch. Do not submit links to unpublished packages as if they were available.

@@ -35,8 +35,6 @@ Register your exported functions and types in an Interoptopus inventory. Pass it
 | [interoptopus_delphi_types](https://crates.io/crates/interoptopus_delphi_types) | Delphi carriers and panic boundaries | [API](https://docs.rs/interoptopus_delphi_types) |
 | [interoptopus_delphi_macros](https://crates.io/crates/interoptopus_delphi_macros) | Supporting procedural macros | [API](https://docs.rs/interoptopus_delphi_macros) |
 
-The first releases are being prepared; registry and docs links become available after publication.
-
 ## Support and limits
 
 The backend is in development. See the [acceptance coverage and limits](proof/README.md) before choosing API shapes. Async APIs and managed elements inside vectors or slices are not supported. Wrapped map keys are also rejected.
