@@ -15,7 +15,7 @@ categories = ["development-tools::ffi"]
 
 [dependencies]
 interoptopus = { workspace = true, features = ["macros"] }
-interoptopus_delphi_macros = { path = "../delphi_macros", version = "0.1.0" }
+interoptopus_delphi_macros = { path = "../delphi_macros", version = "0.1.1" }
 
 [dev-dependencies]
 interoptopus = { workspace = true, features = ["macros"] }

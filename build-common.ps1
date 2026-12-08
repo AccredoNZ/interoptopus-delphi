@@ -14,7 +14,7 @@ function Get-Rust4Delphi {
   if ($LASTEXITCODE -ne 0 -or $version -notmatch '^rust4delphi (\d+\.\d+\.\d+)') {
     throw "Cannot identify rust4delphi: $tool"
   }
-  if ([version]$Matches[1] -lt [version]'0.1.1') { throw 'rust4delphi 0.1.1 or later is required' }
+  if ([version]$Matches[1] -lt [version]'0.1.2') { throw 'rust4delphi 0.1.2 or later is required' }
   return $tool
 }
 

@@ -74,7 +74,7 @@ dependencies = [
 
 [[package]]
 name = "interoptopus_delphi"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "interoptopus",
  "interoptopus_backends",
@@ -84,7 +84,7 @@ dependencies = [
 
 [[package]]
 name = "interoptopus_delphi_macros"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "interoptopus_proc_impl",
  "proc-macro2",
@@ -94,7 +94,7 @@ dependencies = [
 
 [[package]]
 name = "interoptopus_delphi_types"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "interoptopus",
  "interoptopus_delphi_macros",
@@ -285,7 +285,7 @@ checksum = "b268e58e7c693d7c271f93ffc4ba3b380412554231c85bf61ca7af91042a4112"
 
 [[package]]
 name = "zlib-rs-delphi"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "interoptopus",
  "interoptopus_delphi",

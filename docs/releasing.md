@@ -1,6 +1,6 @@
 # Release the Delphi crates
 
-The Delphi crates are version 0.1.0 and depend on published Interoptopus 0.16.7.
+The Delphi crates are version 0.1.1 and depend on published Interoptopus 0.16.7.
 
 ## Review
 

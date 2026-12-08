@@ -21,8 +21,8 @@ Add Interoptopus to the crate exposing your API, and the Delphi backend to your 
 ```toml
 [dependencies]
 interoptopus = { version = "=0.16.7", features = ["macros"] }
-interoptopus_delphi = "0.1.0"
-interoptopus_delphi_types = "0.1.0"
+interoptopus_delphi = "0.1.1"
+interoptopus_delphi_types = "0.1.1"
 ```
 
 Register your exported functions and types in an Interoptopus inventory. Pass it to `DelphiBackend`; the example's [generator](examples/zlib-rs-delphi/generate.rs) shows the complete setup. The types crate supplies Delphi carriers and optional panic-boundary support. rust4delphi prepares the object, supplies runtime bindings and handles Win64 post-link merging.
