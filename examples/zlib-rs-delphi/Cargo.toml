@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish = false
+default-run = "demo"
 
 [package.metadata.rust4delphi]
 delphi-project = "delphi/ZlibDemo.dpr"
@@ -12,6 +13,10 @@ delphi-allocator = true
 
 [lib]
 crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "demo"
+path = "demo.rs"
 
 [[bin]]
 name = "generate"

@@ -4,7 +4,7 @@ The Delphi crates are version 0.1.1 and depend on published Interoptopus 0.16.7.
 
 ## Review
 
-```powershell
+```console
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --locked
@@ -15,7 +15,7 @@ Run the [Win32 and Win64 acceptance proofs](../proof/README.md) and the [zlib ex
 
 Build and verify all three archives together. Cargo supplies a temporary registry for the unpublished sibling packages:
 
-```powershell
+```console
 cargo package -p interoptopus_delphi_macros -p interoptopus_delphi_types -p interoptopus_delphi --locked
 ```
 
@@ -25,7 +25,7 @@ Review the package contents and normalized manifests. Upstream dependencies must
 
 Publish in dependency order:
 
-```powershell
+```console
 cargo publish -p interoptopus_delphi_macros --locked
 cargo publish -p interoptopus_delphi_types --locked
 cargo publish -p interoptopus_delphi --locked

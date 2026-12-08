@@ -8,11 +8,11 @@ This repository contains the Delphi backend, its supporting Rust types and macro
 
 The [zlib-rs example](examples/zlib-rs-delphi/) wraps its direct Rust compression API, generates Pascal bindings, and builds and runs a Delphi application. To run it:
 
-```powershell
-pwsh -NoProfile -File .\examples\zlib-rs-delphi\build.ps1 -Arch win64
+```console
+cargo run -p zlib-rs-delphi -- win64
 ```
 
-Use `-Arch win32` for Win32. Install the kit with `cargo install rust4delphi --locked` before running the example. Requires Rust 1.97, Delphi, PowerShell 7 and MSVC Build Tools.
+Use `win32` for Win32. Install the kit with `cargo install rust4delphi --locked` before running the example. Requires Rust 1.97, Delphi and MSVC Build Tools.
 
 ## Generate bindings for your API
 
@@ -43,7 +43,7 @@ Delphi 37 rejects COFF names longer than 255 bytes, including internal Rust symb
 
 ## Development
 
-```powershell
+```console
 cargo test --workspace
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo doc --workspace --no-deps

@@ -12,7 +12,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut config = DelphiConfig::for_target(target);
     config.unit_name = "ZlibRs".into();
     let arch = if matches!(target, Target::X86) { "win32" } else { "win64" };
-    config.regeneration_command = Some(format!(r"pwsh -NoProfile -File examples\zlib-rs-delphi\build.ps1 -Arch {arch}"));
+    config.regeneration_command = Some(format!("cargo run -p zlib-rs-delphi -- {arch}"));
     if matches!(target, Target::X64) {
         config.x86_guard = Some(u64::from_str_radix(fs::read_to_string(&guard_path)?.trim(), 16)?);
     }
