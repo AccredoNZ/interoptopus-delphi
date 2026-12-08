@@ -1,49 +1,9 @@
-//! Delphi-owned export and service panic boundaries.
+//! Delphi service panic boundaries.
 mod service;
 mod skip;
 
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::visit_mut::VisitMut;
-
-/// Preserve docs and consistent registration identifiers around upstream expansion.
-#[proc_macro_attribute]
-pub fn ffi(attr: TokenStream, input: TokenStream) -> TokenStream {
-    let original = syn::parse::<syn::ItemFn>(input.clone());
-    let expanded = interoptopus_proc_impl::ffi(attr.into(), input.into());
-    let Ok(original) = original else { return expanded.into() };
-    let Ok(mut file) = syn::parse2::<syn::File>(expanded.clone()) else {
-        return expanded.into();
-    };
-    struct InventorySpan(proc_macro2::Span);
-    impl VisitMut for InventorySpan {
-        fn visit_ident_mut(&mut self, ident: &mut syn::Ident) {
-            if ident == "inventory" {
-                ident.set_span(self.0);
-            }
-        }
-    }
-    for item in &mut file.items {
-        if let syn::Item::Impl(implementation) = item {
-            for item in &mut implementation.items {
-                if let syn::ImplItem::Fn(method) = item
-                    && method.sig.ident == "register"
-                {
-                    InventorySpan(original.sig.ident.span()).visit_impl_item_fn_mut(method);
-                }
-            }
-        }
-    }
-    for item in &mut file.items {
-        if let syn::Item::Fn(function) = item
-            && function.sig.ident == original.sig.ident
-        {
-            function.attrs.extend(original.attrs.iter().filter(|attr| attr.path().is_ident("doc")).cloned());
-        }
-    }
-    quote!(#file).into()
-}
-
 /// Generate ordinary upstream service exports plus Delphi panic companions.
 #[proc_macro_attribute]
 pub fn service(attr: TokenStream, input: TokenStream) -> TokenStream {

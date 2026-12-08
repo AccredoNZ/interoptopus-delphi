@@ -14,7 +14,7 @@ keywords = ["delphi", "ffi", "bindings", "interoptopus"]
 categories = ["development-tools::ffi"]
 
 [dependencies]
-interoptopus.workspace = true
+interoptopus = { workspace = true, features = ["macros"] }
 interoptopus_delphi_macros = { path = "../delphi_macros", version = "0.1.0" }
 
 [dev-dependencies]

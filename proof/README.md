@@ -14,27 +14,29 @@ This directory contains the backend's acceptance proofs and coverage details.
 
 ## Run the proofs
 
-Clone [rust4delphi](https://github.com/AccredoNZ/rust4delphi) beside this checkout,
-or pass its path with `-KitRoot`.
+Clone [rust4delphi](https://github.com/AccredoNZ/rust4delphi) beside this checkout
+or pass its path with `-KitRoot`. The driver builds its native tools and runs
+its runtime tests from that checkout. Python 3 is
+required for this repository's independent layout and registration checks.
+Pass `-Rust4Delphi` to override the kit executable or `-Python` to select a Python interpreter.
 
 The proof driver builds the Phase 1 raw declaration suite and the Phase 2
 managed wrapper suite from the same registered proof inventory. It runs the
 Rust static library, generated declarations, layout checks, registration
 controls, generated host, and the kit gates as one acceptance run.
 
-Run each target in a new or empty build root inside this checkout:
+Run each target in a build root inside this checkout:
 
 ```powershell
 pwsh -NoProfile -File .\proof\build-and-test.ps1 -Arch win64 -Suite full -DelphiAllocator -BuildRoot .\build-proof-win64
 pwsh -NoProfile -File .\proof\build-and-test.ps1 -Arch win32 -Suite full -DelphiAllocator -BuildRoot .\build-proof-win32
 ```
 
-For the panic-unwind proof, pass the absolute path to the Rust 1.97.0 compiler:
+For the panic-unwind proof:
 
 ```powershell
-$rustc = rustup which rustc --toolchain 1.97.0-x86_64-pc-windows-msvc
-pwsh -NoProfile -File .\proof\build-and-test.ps1 -Arch win64 -Suite full -DelphiAllocator -PanicUnwind -Rustc $rustc -BuildRoot .\build-proof-win64-unwind
-pwsh -NoProfile -File .\proof\build-and-test.ps1 -Arch win32 -Suite full -DelphiAllocator -PanicUnwind -Rustc $rustc -BuildRoot .\build-proof-win32-unwind
+pwsh -NoProfile -File .\proof\build-and-test.ps1 -Arch win64 -Suite full -DelphiAllocator -PanicUnwind -BuildRoot .\build-proof-win64-unwind
+pwsh -NoProfile -File .\proof\build-and-test.ps1 -Arch win32 -Suite full -DelphiAllocator -PanicUnwind -BuildRoot .\build-proof-win32-unwind
 ```
 
 The declarations suite remains available with `-Suite declarations`. The

@@ -78,7 +78,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let generated = backend.generate(&inventory)?;
     fs::create_dir_all(output_unit.parent().unwrap_or_else(|| Path::new(".")))?;
-    fs::write(&output_unit, generated.unit.replace("\n", "\r\n"))?;
+    fs::write(&output_unit, generated.unit)?;
     if let Some(path) = options.get("layout-manifest") {
         let manifest = if matches!(target, Target::X64) {
             generated.layout_x64.to_json()
@@ -93,7 +93,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         } else {
             &generated.layout_x86
         };
-        fs::write(path, interoptopus_delphi::generate_layout_check_program(&unit_name, manifest, manifest).replace("\n", "\r\n"))?;
+        fs::write(path, interoptopus_delphi::generate_layout_check_program(&unit_name, manifest, manifest))?;
     }
     if let Some(path) = options.get("guard-output") {
         fs::write(path, format!("{} {:016X}\n", if target == Target::X86 { "i686-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" }, generated.guard))?;

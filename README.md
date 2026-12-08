@@ -2,17 +2,17 @@
 
 Generate Delphi declarations and wrappers for Rust APIs using [Interoptopus](https://github.com/ralfbiedert/interoptopus). Use [rust4delphi](https://github.com/AccredoNZ/rust4delphi) to statically link the Rust code into Win32 and Win64 Delphi applications, with no Rust DLL to distribute.
 
-This repository contains the Delphi backend, its supporting Rust types and macros, and Delphi examples and tests. It depends on the published Interoptopus 0.16.6 crates.
+This repository contains the Delphi backend, its supporting Rust types and macros, and Delphi examples and tests. It depends on the published Interoptopus 0.16.7 crates.
 
 ## Example: zlib-rs
 
-The [zlib-rs example](examples/zlib-rs-delphi/) wraps its direct Rust compression API, generates Pascal bindings, and builds and runs a Delphi application. To run this example, clone rust4delphi beside this checkout, then run:
+The [zlib-rs example](examples/zlib-rs-delphi/) wraps its direct Rust compression API, generates Pascal bindings, and builds and runs a Delphi application. To run it:
 
 ```powershell
 pwsh -NoProfile -File .\examples\zlib-rs-delphi\build.ps1 -Arch win64
 ```
 
-Use `-Arch win32` for Win32 or `-KitRoot <path>` for another rust4delphi location. Requires Rust 1.97, Delphi, PowerShell 7 and MSVC Build Tools. The compiled Rust kit tools are the default.
+Use `-Arch win32` for Win32. Install the kit with `cargo install rust4delphi --locked` before running the example. Requires Rust 1.97, Delphi, PowerShell 7 and MSVC Build Tools.
 
 ## Generate bindings for your API
 
@@ -20,7 +20,7 @@ Add Interoptopus to the crate exposing your API, and the Delphi backend to your 
 
 ```toml
 [dependencies]
-interoptopus = { version = "=0.16.6", features = ["macros"] }
+interoptopus = { version = "=0.16.7", features = ["macros"] }
 interoptopus_delphi = "0.1.0"
 interoptopus_delphi_types = "0.1.0"
 ```
@@ -49,7 +49,6 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo doc --workspace --no-deps
 ```
 
-The [upstream macro reproducers](tests/fixtures/upstream-safety-docs/) document two issues in published 0.16.6. Run `pwsh -NoProfile -File tests/test_upstream_macro_regressions.ps1` to check the published failures and passing Delphi fixes.
 
 The [proof instructions](proof/README.md) cover native Win32 and Win64 tests. [Release preparation](docs/releasing.md) describes package verification and publication order.
 

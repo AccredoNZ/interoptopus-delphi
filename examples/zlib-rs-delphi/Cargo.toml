@@ -5,6 +5,11 @@ edition.workspace = true
 rust-version.workspace = true
 publish = false
 
+[package.metadata.rust4delphi]
+delphi-project = "delphi/ZlibDemo.dpr"
+entry-symbol = "zlib_compress"
+delphi-allocator = true
+
 [lib]
 crate-type = ["staticlib", "rlib"]
 

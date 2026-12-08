@@ -118,6 +118,8 @@ var
   NestedValue: TWire_WireNested;
   BitsWireValue: TWire_WireSameBits;
   ServiceResult: TProbeServiceResult_probe_service_create;
+  WorldResult: TProbeServiceResult_probe_service_world;
+  FromInputResult: TProbeServiceResult_probe_service_from_input;
   ServiceObject: TProbeService;
   CallbackProbeInstance: TCallbackProbe;
   SavedMemoryManager: TMemoryManagerEx;
@@ -1803,7 +1805,7 @@ begin
   ServiceCreationCallbackValue := Probe.InvokeServiceCreation;
 
   ServiceCreationCallbackRaises := False;
-  CallbackCtorResult := TCallbackCtorService.New(42, ServiceCreationCallbackValue);
+  CallbackCtorResult := TCallbackCtorService.Create(42, ServiceCreationCallbackValue);
   Require((CallbackCtorResult.Tag = 0) and (CallbackCtorResult.OkValue <> nil),
     'native callback service constructor normal result');
   CallbackCtorObject := CallbackCtorResult.OkValue;
@@ -1839,7 +1841,7 @@ begin
   ServiceCreationCallbackRaises := True;
   Caught := False;
   try
-    CallbackCtorResult := TCallbackCtorService.New(43, ServiceCreationCallbackValue);
+    CallbackCtorResult := TCallbackCtorService.Create(43, ServiceCreationCallbackValue);
   except
     on E: ECallbackProbe do
       Caught := E.Message = 'service creation callback failure';
@@ -1852,7 +1854,7 @@ begin
 
   Caught := False;
   try
-    CallbackCtorResult := TCallbackCtorService.New(High(Cardinal), ServiceCreationCallbackValue);
+    CallbackCtorResult := TCallbackCtorService.Create(High(Cardinal), ServiceCreationCallbackValue);
   except
     on E: ECallbackProbe do
       Caught := E.Message = 'service creation callback failure';
@@ -1864,7 +1866,7 @@ begin
     'native callback cleanup destructor panic does not leak owner');
 
   ServiceCreationCallbackRaises := False;
-  CallbackCtorResult := TCallbackCtorService.New(56, ServiceCreationCallbackValue);
+  CallbackCtorResult := TCallbackCtorService.Create(56, ServiceCreationCallbackValue);
   CallbackCtorObject := CallbackCtorResult.OkValue;
   ServiceCreationCallbackReentryCallbackCtor := True;
   CallbackCtorObject.InvokeCallback(ServiceCreationCallbackValue);
@@ -1879,7 +1881,7 @@ begin
   Require(proof_callback_ctor_service_drops = DropsBefore + 4,
     'non-ZST reentrant Close owner drops once');
 
-  CallbackCtorResult := TCallbackCtorService.New(57, ServiceCreationCallbackValue);
+  CallbackCtorResult := TCallbackCtorService.Create(57, ServiceCreationCallbackValue);
   CallbackCtorObject := CallbackCtorResult.OkValue;
   ServiceCreationCallbackFreeCallbackCtor := True;
   CallbackCtorObject.InvokeCallback(ServiceCreationCallbackValue);
@@ -1912,7 +1914,7 @@ begin
   try
     Caught := False;
     try
-      CallbackCtorResult := TCallbackCtorService.New(72, ServiceCreationCallbackValue);
+      CallbackCtorResult := TCallbackCtorService.Create(72, ServiceCreationCallbackValue);
     except
       on E: EOutOfMemory do
         Caught := E = ExpectedAllocationFailure;
@@ -1951,8 +1953,8 @@ var
   Probe: TCallbackProbe;
 begin
   UniqueDropsBefore := proof_unique_zst_service_drops;
-  UniqueZstResultA := TUniqueZstService.New;
-  UniqueZstResultB := TUniqueZstService.New;
+  UniqueZstResultA := TUniqueZstService.Create;
+  UniqueZstResultB := TUniqueZstService.Create;
   Require((UniqueZstResultA.Tag = 0) and (UniqueZstResultB.Tag = 0),
     'unique ZST constructors returned owners');
   UniqueZstA := UniqueZstResultA.OkValue;
@@ -1971,7 +1973,7 @@ begin
     'two unique ZST handles each drop exactly once');
 
   UniqueDropsBefore := proof_unique_zst_service_drops;
-  UniqueZstResultA := TUniqueZstService.New;
+  UniqueZstResultA := TUniqueZstService.Create;
   UniqueZstA := UniqueZstResultA.OkValue;
   Caught := False;
   try
@@ -1995,8 +1997,8 @@ begin
     'poisoned unique ZST owner is consumed once');
 
   SharedDropsBefore := proof_shared_zst_service_drops;
-  SharedZstResultA := TSharedZstService.New;
-  SharedZstResultB := TSharedZstService.New;
+  SharedZstResultA := TSharedZstService.Create;
+  SharedZstResultB := TSharedZstService.Create;
   Require((SharedZstResultA.Tag = 0) and (SharedZstResultB.Tag = 0),
     'shared ZST constructors returned owners');
   SharedZstA := SharedZstResultA.OkValue;
@@ -2039,7 +2041,7 @@ begin
   Probe := TCallbackProbe.Create;
   try
     ServiceCreationCallbackValue := Probe.InvokeServiceCreation;
-    SharedZstResultA := TSharedZstService.New;
+    SharedZstResultA := TSharedZstService.Create;
     SharedZstObject := SharedZstResultA.OkValue;
     ServiceCreationCallbackReentry := True;
     ServiceCreationCallbackFreeOwner := False;
@@ -2057,7 +2059,7 @@ begin
       'shared ZST reentrant Close case drops once');
 
     SharedDropsBefore := proof_shared_zst_service_drops;
-    SharedZstResultA := TSharedZstService.New;
+    SharedZstResultA := TSharedZstService.Create;
     SharedZstObject := SharedZstResultA.OkValue;
     ServiceCreationCallbackFreeOwner := True;
     SharedZstObject.InvokeCallback(ServiceCreationCallbackValue);
@@ -3051,7 +3053,21 @@ begin
       Writeln('AC4 managed wrappers passed');
 
       proof_service_call_count_reset;
-      ServiceResult := TProbeService.New(77);
+      WorldResult := TProbeService.World;
+      Require((WorldResult.Tag = 0) and (WorldResult.OkValue <> nil), 'World constructor');
+      try
+        Require(WorldResult.OkValue.GetInput = 42, 'World constructor value');
+      finally
+        WorldResult.OkValue.Free;
+      end;
+      FromInputResult := TProbeService.FromInput(81);
+      Require((FromInputResult.Tag = 0) and (FromInputResult.OkValue <> nil), 'FromInput constructor');
+      try
+        Require(FromInputResult.OkValue.GetInput = 81, 'FromInput constructor value');
+      finally
+        FromInputResult.OkValue.Free;
+      end;
+      ServiceResult := TProbeService.Create(77);
       Require((ServiceResult.Tag = 0) and (ServiceResult.OkValue <> nil), 'managed service constructor');
       ServiceObject := ServiceResult.OkValue;
       Require(ServiceObject.GetInput = 77, 'managed service method');
@@ -3073,6 +3089,7 @@ begin
       ResultValue := proof_result_tag(3);
       Require(ResultValue.Tag = 3, 'managed synthetic Null tag');
       Writeln('AC5 managed Result and nil service passed');
+      Writeln('PASS service constructor names Create World FromInput');
 
       FillChar(ReturningCallbackValue, SizeOf(ReturningCallbackValue), 0);
       ReturningCallbackValue.Callback := @TCallbackProbe.InvokeRaw;

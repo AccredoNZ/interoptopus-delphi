@@ -18,7 +18,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let bindings = DelphiBackend::new(config).generate(&zlib_rs_delphi::ffi_inventory())?;
     fs::create_dir_all(&output)?;
-    fs::write(output.join("ZlibRs.pas"), bindings.unit.replace('\n', "\r\n"))?;
+    fs::write(output.join("ZlibRs.pas"), bindings.unit)?;
     if matches!(target, Target::X86) {
         fs::write(guard_path, format!("{:016X}\n", bindings.guard))?;
     }

@@ -3,7 +3,8 @@
 //! These wrappers carry representation only. They do not apply Delphi's
 //! Currency scaling, date conversion, or Boolean normalization rules.
 
-pub use interoptopus_delphi_macros::{ffi, service};
+pub use interoptopus::ffi;
+pub use interoptopus_delphi_macros::service;
 
 pub mod panic;
 pub mod service;

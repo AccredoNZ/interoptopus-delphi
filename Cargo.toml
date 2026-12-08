@@ -19,8 +19,9 @@ rust-version = "1.97"
 version = "0.1.0"
 
 [workspace.dependencies]
-interoptopus = { version = "=0.16.6", default-features = false }
-interoptopus_proc_impl = "=0.16.6"
+interoptopus = { version = "=0.16.7", default-features = false }
+interoptopus_proc_impl = "=0.16.7"
+interoptopus_backends = "=0.16.7"
 interoptopus_delphi = { path = "crates/backend_delphi", version = "0.1.0" }
 interoptopus_delphi_types = { path = "crates/delphi_types", version = "0.1.0" }
 proc-macro2 = "1.0.95"

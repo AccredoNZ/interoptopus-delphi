@@ -494,6 +494,14 @@ pub struct ProbeService {
 
 #[ffi]
 impl ProbeService {
+    pub fn world() -> ffi::Result<Self, IxError> {
+        ffi::Ok(Self { input: 42 })
+    }
+
+    pub fn from_input(input: u32) -> ffi::Result<Self, IxError> {
+        ffi::Ok(Self { input })
+    }
+
     pub fn create(input: u32) -> ffi::Result<Self, IxError> {
         ffi::Ok(Self { input })
     }

@@ -4,7 +4,7 @@ This example compresses and decompresses a Delphi byte array with the direct Rus
 
 ## Build and run
 
-Install Rust 1.97.0 with the `i686-pc-windows-msvc` and `x86_64-pc-windows-msvc` targets, Delphi, PowerShell 7, and MSVC Build Tools. Clone `rust4delphi` beside this repository. The compiled Rust preparation tools are built and reused automatically.
+Install Rust 1.97.0 with the `i686-pc-windows-msvc` and `x86_64-pc-windows-msvc` targets, Delphi, PowerShell 7, and MSVC Build Tools. Install the kit with `cargo install rust4delphi --locked`. Version 0.1.1 or later is required.
 
 From this repository's root:
 
@@ -12,7 +12,7 @@ From this repository's root:
 pwsh -NoProfile -File .\examples\zlib-rs-delphi\build.ps1 -Arch win64
 ```
 
-Use `-Arch win32` for Win32. Add `-Tool Python` for the interpreted preparation tools, which require Python 3. Add `-DebugSymbols` for a bound PDB. Pass `-KitRoot`, `-Studio`, `-MsvcTools`, or `-Python` to select your installed paths. The default tool paths select Delphi 37.0 and MSVC 14.29. The optional Python path defaults to Python 3.14.
+Use `-Arch win32` for Win32. Add `-DebugSymbols` for a bound PDB. Pass `-Rust4Delphi`, `-Studio`, or `-MsvcTools` to select your installed paths. The default tool paths select Delphi 37.0 and MSVC 14.29.
 
 The command generates the bindings, builds the Rust library, links Delphi, and runs the application. It prints:
 
@@ -42,7 +42,7 @@ SetLength(Compressed, Written);
 
 ## Adapt it to another Rust API
 
-[src/lib.rs](src/lib.rs) exports the Rust functions and registers them in `ffi_inventory`. [generate.rs](generate.rs) uses that inventory to write `ZlibRs.pas`. Replace the wrapper bodies and exported signatures with the functions you need, and register each export in the inventory. Rebuild to regenerate the Delphi declarations. The kit derives the archive name from Cargo metadata. If you rename the crate, update its Rust path in the generator; if you rename the `zlib_compress` entry export, update `-EntrySymbol` in `build.ps1`.
+[src/lib.rs](src/lib.rs) exports the Rust functions and registers them in `ffi_inventory`. [generate.rs](generate.rs) uses that inventory to write `ZlibRs.pas`. Replace the wrapper bodies and exported signatures with the functions you need, and register each export in the inventory. Rebuild to regenerate the Delphi declarations. The kit derives the archive name from Cargo metadata. If you rename the crate, update its Rust path in the generator; if you rename the `zlib_compress` entry export, update `entry-symbol` in `Cargo.toml`.
 
 The generated unit initializes the Rust imports, thread-local storage support, and API guard before Delphi calls Rust. The build uses rust4delphi's allocator adapter, so internal Rust allocations use Delphi's memory manager. The Win64 build also merges and validates Rust's unwind metadata. These steps are part of the build command.
 

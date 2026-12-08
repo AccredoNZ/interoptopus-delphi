@@ -1,8 +1,8 @@
 # Interoptopus Delphi macros
 
-Procedural macros used by [interoptopus_delphi_types](https://crates.io/crates/interoptopus_delphi_types) for Delphi export and service panic boundaries.
+The `service` procedural macro used by [interoptopus_delphi_types](https://crates.io/crates/interoptopus_delphi_types) for Delphi service panic boundaries.
 
-Use the macros re-exported by `interoptopus_delphi_types`. They delegate ordinary FFI expansion to the published `interoptopus_proc_impl` 0.16.6 crate and add Delphi-owned boundary support.
+Use `interoptopus_delphi_types::service`. It delegates service expansion to the published `interoptopus_proc_impl` 0.16.7 crate and adds Delphi panic companions. `interoptopus_delphi_types::ffi` re-exports the upstream `interoptopus::ffi` macro directly.
 
 [Source and examples](https://github.com/AccredoNZ/interoptopus-delphi) · [API documentation](https://docs.rs/interoptopus_delphi_macros)
 

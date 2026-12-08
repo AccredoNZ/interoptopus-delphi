@@ -1,4 +1,4 @@
-//! Delphi declaration generation for Interoptopus 0.16.6.
+//! Delphi declaration generation for Interoptopus 0.16.7.
 //!
 //! The backend deliberately emits static `cdecl` declarations. Rust owns all
 //! allocations and the generated unit owns the link, runtime startup, and API
@@ -89,6 +89,7 @@ impl DelphiConfig {
 /// A generated unit and its target-specific layout evidence.
 #[derive(Clone, Debug)]
 pub struct GeneratedBindings {
+    /// Pascal unit text with CRLF line endings, ready to write to a file.
     pub unit: String,
     pub guard: u64,
     pub layout_x86: LayoutManifest,
@@ -100,10 +101,10 @@ impl GeneratedBindings {
     /// Write the Pascal unit and both manifests to an output directory.
     pub fn write_to(&self, directory: &Path) -> Result<(), DelphiError> {
         fs::create_dir_all(directory).map_err(DelphiError::io)?;
-        fs::write(directory.join(format!("{}.pas", self.unit_name())), self.unit.replace("\n", "\r\n")).map_err(DelphiError::io)?;
+        fs::write(directory.join(format!("{}.pas", self.unit_name())), &self.unit).map_err(DelphiError::io)?;
         fs::write(directory.join("layout-win32.json"), self.layout_x86.to_json()).map_err(DelphiError::io)?;
         fs::write(directory.join("layout-win64.json"), self.layout_x64.to_json()).map_err(DelphiError::io)?;
-        fs::write(directory.join("layout-check.dpr"), self.layout_check_program.replace("\n", "\r\n")).map_err(DelphiError::io)?;
+        fs::write(directory.join("layout-check.dpr"), &self.layout_check_program).map_err(DelphiError::io)?;
         Ok(())
     }
 
@@ -182,7 +183,7 @@ impl DelphiBackend {
         let layout_x64 = x64.build()?;
         let mut writer = UnitWriter::new(&self.config, inventory, guard);
         writer.extra_native_declarations = self.extra_native_declarations.as_deref();
-        let unit = writer.write()?;
+        let unit = delphi_line_endings(&writer.write()?);
         let layout_check_program = generate_layout_check_program(&self.config.unit_name, &layout_x86, &layout_x64);
         Ok(GeneratedBindings { unit, guard, layout_x86, layout_x64, layout_check_program })
     }
@@ -971,19 +972,17 @@ fn validate_names(inventory: &RustInventory, config: &DelphiConfig) -> Result<()
     for service in inventory.services.values() {
         let class_name = writer.service_type_name(service)?;
         insert_name(&mut globals, &class_name, format!("service {}", service.ty))?;
-        if service.ctors.len() > 1 {
-            return Err(DelphiError::InvalidInventory(format!("service {} emits duplicate New constructors", class_name)));
+        let mut members = BTreeMap::new();
+        for member in ["FHandle", "CreateFromHandle", "Handle", "Clear", "Destroy"] {
+            insert_name(&mut members, member, format!("service member {}.{}", class_name, member))?;
         }
         for id in &service.ctors {
             let function = inventory.functions.get(id).ok_or_else(|| DelphiError::MissingFunction(id.to_string()))?;
+            insert_name(&mut members, &writer.service_method_name(service, function)?, format!("service constructor {}", function.name))?;
             insert_name(&mut globals, &writer.service_ctor_result_name(service, function)?, format!("service result {}", function.name))?;
             let mut ctor_args = BTreeMap::new();
             insert_name(&mut ctor_args, "RawResult", format!("generated service constructor local RawResult for {}", function.name))?;
             validate_arguments(&function.signature.arguments, &function.name, &mut ctor_args)?;
-        }
-        let mut members = BTreeMap::new();
-        for member in ["FHandle", "Create", "Handle", "New", "Clear", "Destroy"] {
-            insert_name(&mut members, member, format!("service member {}.{}", class_name, member))?;
         }
         for id in &service.methods {
             let function = inventory.functions.get(id).ok_or_else(|| DelphiError::MissingFunction(id.to_string()))?;
@@ -1185,16 +1184,12 @@ impl<'a> UnitWriter<'a> {
     }
 
     fn service_method_name(&self, service: &Service, function: &Function) -> Result<String, DelphiError> {
-        let prefix = service
-            .ctors
-            .first()
-            .map(|id| self.inventory.functions.get(id).ok_or_else(|| DelphiError::MissingFunction(id.to_string())))
-            .transpose()?
-            .and_then(|ctor| ctor.name.rsplit_once('_').map(|(prefix, _)| prefix));
-        let name = prefix
-            .and_then(|prefix| function.name.strip_prefix(prefix).and_then(|name| name.strip_prefix('_')))
-            .unwrap_or(&function.name);
-        Ok(service_method_identifier(name))
+        let ty = self
+            .inventory
+            .types
+            .get(&service.ty)
+            .ok_or_else(|| DelphiError::MissingType(service.ty.to_string()))?;
+        Ok(pascal_identifier(&interoptopus_backends::casing::service_method_name(&ty.name, &function.name)))
     }
 
     fn emit_service_declarations(&self, out: &mut String) -> Result<(), DelphiError> {
@@ -1221,9 +1216,11 @@ impl<'a> UnitWriter<'a> {
             }
             writeln!(out, "  {class_name} = class").unwrap();
             if self.service_uses_panic_boundary(service) {
-                out.push_str("  private\n    FHandle: Pointer;\n    FCallDepth: Integer;\n    FDestroyPending: Boolean;\n    constructor Create(AHandle: Pointer);\n  protected\n    procedure FreeInstance; override;\n  public\n    property Handle: Pointer read FHandle;\n    procedure Close;\n");
+                out.push_str("  private\n    FHandle: Pointer;\n    FCallDepth: Integer;\n    FDestroyPending: Boolean;\n    constructor CreateFromHandle(AHandle: Pointer);\n  protected\n    procedure FreeInstance; override;\n  public\n    property Handle: Pointer read FHandle;\n    procedure Close;\n");
             } else {
-                out.push_str("  private\n    FHandle: Pointer;\n    constructor Create(AHandle: Pointer);\n  public\n    property Handle: Pointer read FHandle;\n");
+                out.push_str(
+                    "  private\n    FHandle: Pointer;\n    constructor CreateFromHandle(AHandle: Pointer);\n  public\n    property Handle: Pointer read FHandle;\n",
+                );
             }
             for id in &service.ctors {
                 let function = self.inventory.functions.get(id).ok_or_else(|| DelphiError::MissingFunction(id.to_string()))?;
@@ -1236,7 +1233,8 @@ impl<'a> UnitWriter<'a> {
                     .collect::<Result<Vec<_>, _>>()?
                     .join("; ");
                 let result = self.service_ctor_result_name(service, function)?;
-                writeln!(out, "    class function New({args}): {result}; static;").unwrap();
+                let method = self.service_method_name(service, function)?;
+                writeln!(out, "    class function {method}({args}): {result}; static;").unwrap();
             }
             out.push_str("    procedure Clear;\n");
             writeln!(out, "    destructor Destroy; override;").unwrap();
@@ -1292,11 +1290,11 @@ impl<'a> UnitWriter<'a> {
             if panic_boundary_service {
                 writeln!(
                     out,
-                    "constructor {class_name}.Create(AHandle: Pointer);\nbegin\n  FHandle := AHandle;\n  FCallDepth := 0;\n  FDestroyPending := False;\nend;\n"
+                    "constructor {class_name}.CreateFromHandle(AHandle: Pointer);\nbegin\n  FHandle := AHandle;\n  FCallDepth := 0;\n  FDestroyPending := False;\nend;\n"
                 )
                 .unwrap();
             } else {
-                writeln!(out, "constructor {class_name}.Create(AHandle: Pointer);\nbegin\n  FHandle := AHandle;\nend;\n").unwrap();
+                writeln!(out, "constructor {class_name}.CreateFromHandle(AHandle: Pointer);\nbegin\n  FHandle := AHandle;\nend;\n").unwrap();
             }
             for id in &service.ctors {
                 let function = self.inventory.functions.get(id).ok_or_else(|| DelphiError::MissingFunction(id.to_string()))?;
@@ -1326,7 +1324,8 @@ impl<'a> UnitWriter<'a> {
                 } else {
                     pascal_identifier(&function.name)
                 };
-                writeln!(out, "class function {class_name}.New({params}): {result};").unwrap();
+                let method = self.service_method_name(service, function)?;
+                writeln!(out, "class function {class_name}.{method}({params}): {result};").unwrap();
                 let destroy = if panic_boundary_service {
                     pascal_identifier(&service_panic_boundary_name(
                         self.inventory
@@ -1342,7 +1341,7 @@ impl<'a> UnitWriter<'a> {
                 } else {
                     format!("{destroy}(RawResult.OkValue);\n      raise;")
                 };
-                writeln!(out, "var RawResult: {call_result};\nbegin\n  FillChar(Result, SizeOf(Result), 0);\n  FillChar(RawResult, SizeOf(RawResult), 0);\n  RawResult := {call_name}({});\n  Result.Tag := RawResult.Tag;\n  if RawResult.Tag = 0 then\n  begin\n    try\n      Result.OkValue := {class_name}.Create(RawResult.OkValue);\n    except\n      {failed_owner_cleanup}\n    end;\n  end\n  else if RawResult.Tag = 1 then\n    Result.ErrValue := RawResult.ErrValue;\nend;\n", args.join(", ")).unwrap();
+                writeln!(out, "var RawResult: {call_result};\nbegin\n  FillChar(Result, SizeOf(Result), 0);\n  FillChar(RawResult, SizeOf(RawResult), 0);\n  RawResult := {call_name}({});\n  Result.Tag := RawResult.Tag;\n  if RawResult.Tag = 0 then\n  begin\n    try\n      Result.OkValue := {class_name}.CreateFromHandle(RawResult.OkValue);\n    except\n      {failed_owner_cleanup}\n    end;\n  end\n  else if RawResult.Tag = 1 then\n    Result.ErrValue := RawResult.ErrValue;\nend;\n", args.join(", ")).unwrap();
             }
             if panic_boundary_service {
                 let destructor = self
@@ -3447,16 +3446,8 @@ fn iter_names<'a>(args: impl Iterator<Item = &'a Argument>) -> Vec<String> {
     args.map(|arg| pascal_identifier(&arg.name)).collect()
 }
 
-fn service_method_identifier(name: &str) -> String {
-    let mut result = String::new();
-    for part in name.split('_').filter(|part| !part.is_empty()) {
-        let mut chars = part.chars();
-        if let Some(first) = chars.next() {
-            result.extend(first.to_uppercase());
-            result.extend(chars);
-        }
-    }
-    pascal_identifier(&result)
+fn delphi_line_endings(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\n', "\r\n")
 }
 
 fn pascal_unit_name(name: &str) -> String {
@@ -3961,7 +3952,7 @@ pub fn generate_layout_check_program(unit_name: &str, x86: &LayoutManifest, x64:
         }
     }
     out.push_str("end.\n");
-    out
+    delphi_line_endings(&out)
 }
 
 #[cfg(test)]
@@ -4281,6 +4272,30 @@ mod tests {
         }
     }
 
+    #[ffi(service)]
+    pub struct Hello {
+        input: u32,
+    }
+
+    #[ffi]
+    impl Hello {
+        pub fn world() -> ffi::Result<Self, i32> {
+            ffi::Ok(Self { input: 42 })
+        }
+
+        pub fn create(input: u32) -> ffi::Result<Self, i32> {
+            ffi::Ok(Self { input })
+        }
+
+        pub fn from_input(input: u32) -> ffi::Result<Self, i32> {
+            Self::create(input)
+        }
+
+        pub fn get_input(&self) -> u32 {
+            self.input
+        }
+    }
+
     callback!(ServiceCreationCallback(input: u32));
 
     #[ffi(service)]
@@ -4434,7 +4449,7 @@ mod tests {
         assert_eq!(first.unit.lines().take(2).collect::<Vec<_>>(), second.unit.lines().take(2).collect::<Vec<_>>());
         assert!(first
             .unit
-            .starts_with("{ Generated by the Interoptopus Delphi backend. Do not edit this file. }\n{ Reproducible regeneration command: pwsh -NoProfile -File proof/build-and-test.ps1 -Arch win64 -Suite full }\n\nunit HeaderProbe;"));
+            .starts_with(&delphi_line_endings("{ Generated by the Interoptopus Delphi backend. Do not edit this file. }\n{ Reproducible regeneration command: pwsh -NoProfile -File proof/build-and-test.ps1 -Arch win64 -Suite full }\n\nunit HeaderProbe;")));
     }
 
     #[test]
@@ -4444,7 +4459,7 @@ mod tests {
             .with_native_declarations(format!("{declaration}\r\n"))
             .generate(&inventory())
             .expect("generation with extra native declaration");
-        let implementation = generated.unit.find("\nimplementation\n").unwrap();
+        let implementation = generated.unit.find("\r\nimplementation\r\n").unwrap();
         let declaration_position = generated.unit.find(declaration).unwrap();
         assert!(declaration_position < implementation);
 
@@ -4625,11 +4640,55 @@ mod tests {
     }
 
     #[test]
-    fn rejects_duplicate_service_new_constructors() {
+    fn rejects_service_constructor_name_collisions() {
         let mut inv = inventory();
-        let _ = inv.register(service!(CollisionService));
-        let error = generate_unit(&inv, DelphiConfig { x86_guard: Some(0x1234), ..DelphiConfig::default() }).expect_err("duplicate New constructors");
-        assert!(error.to_string().contains("duplicate New constructors"));
+        let _ = inv.register(service!(Hello));
+        let service = inv.services.values().next().expect("service");
+        let first = service.ctors[0];
+        let second = service.ctors[1];
+        let name = format!("{}_", inv.functions[&first].name);
+        inv.functions.get_mut(&second).expect("constructor").name = name;
+        let error = generate_unit(&inv, DelphiConfig { x86_guard: Some(0x1234), ..DelphiConfig::default() }).expect_err("constructor names collide in Delphi");
+        assert!(error.to_string().contains("collision"), "{error}");
+    }
+
+    #[test]
+    fn preserves_service_constructor_names() {
+        let generated = generate_unit(&inventory().register(service!(Hello)).validate(), DelphiConfig { x86_guard: Some(0x1234), ..DelphiConfig::default() })
+            .expect("named constructors");
+        for method in ["World", "Create", "FromInput"] {
+            assert!(generated.unit.contains(&format!("class function {method}(")));
+            assert!(generated.unit.contains(&format!("class function THello.{method}(")));
+        }
+        assert!(generated.unit.contains("constructor CreateFromHandle(AHandle: Pointer)"));
+        assert!(generated.unit.contains("THello.CreateFromHandle(RawResult.OkValue)"));
+    }
+
+    #[test]
+    fn pascal_output_is_ready_to_write_without_line_ending_conversion() {
+        let generated = DelphiBackend::new(DelphiConfig { x86_guard: Some(0x1234), ..DelphiConfig::default() })
+            .with_native_declarations("procedure NativeOne; cdecl; external 'example.dll';\r\nprocedure NativeTwo; cdecl; external 'example.dll';\n")
+            .generate(&inventory())
+            .expect("Pascal output");
+        for text in [&generated.unit, &generated.layout_check_program] {
+            let bytes = text.as_bytes();
+            assert!(bytes.contains(&b'\n'));
+            for (index, byte) in bytes.iter().enumerate() {
+                if *byte == b'\n' {
+                    assert!(index > 0 && bytes[index - 1] == b'\r');
+                }
+                if *byte == b'\r' {
+                    assert_eq!(bytes.get(index + 1), Some(&b'\n'));
+                }
+            }
+        }
+        let directory = std::env::temp_dir().join(format!("interoptopus-delphi-output-{}", std::process::id()));
+        assert!(!directory.exists(), "output fixture already exists");
+        generated.write_to(&directory).expect("write output");
+        assert_eq!(fs::read(directory.join("RustBindings.pas")).expect("unit"), generated.unit.as_bytes());
+        assert_eq!(fs::read(directory.join("layout-check.dpr")).expect("layout program"), generated.layout_check_program.as_bytes());
+        assert!(directory.starts_with(std::env::temp_dir()));
+        fs::remove_dir_all(directory).expect("remove output fixture");
     }
 
     #[test]
@@ -4733,7 +4792,7 @@ mod tests {
         assert!(generated.unit.contains("TTestService = class;"));
         assert!(generated.unit.contains("property Handle: Pointer read FHandle;"));
         assert!(generated.unit.contains("procedure Clear;"));
-        assert!(generated.unit.contains("Result.OkValue := TTestService.Create(RawResult.OkValue)"));
+        assert!(generated.unit.contains("Result.OkValue := TTestService.CreateFromHandle(RawResult.OkValue)"));
         assert!(generated.unit.contains("destructor TTestService.Destroy"));
         assert!(generated.unit.contains("RawResult := test_service_create(input);"));
         assert!(generated.unit.contains("Result := test_service_get_input(FHandle);"));
@@ -4757,24 +4816,26 @@ mod tests {
         assert!(generated.unit.contains("external name 'probe_add'"));
         assert!(generated.unit.contains("external name '___api_guard'"));
         assert!(generated.unit.contains("FlsAlloc(@ReleaseEmutls)"));
+        assert!(generated.unit.contains(&delphi_line_endings(
+            "function RustAllocationCount: Integer;\nfunction RustDeallocationCount: Integer;\nfunction RustReallocationCount: Integer;"
+        )));
         assert!(
             generated
                 .unit
-                .contains("function RustAllocationCount: Integer;\nfunction RustDeallocationCount: Integer;\nfunction RustReallocationCount: Integer;")
+                .contains(&delphi_line_endings("{$IFDEF CPUX64}\nfunction RustUnwindRecordCount: NativeUInt;\n{$ENDIF}\nprocedure RustApiGuardCheck;"))
         );
         assert!(
             generated
                 .unit
-                .contains("{$IFDEF CPUX64}\nfunction RustUnwindRecordCount: NativeUInt;\n{$ENDIF}\nprocedure RustApiGuardCheck;")
-        );
-        assert!(
-            generated
-                .unit
-                .contains("function RustReallocationCount: Integer;\nbegin\n  Result := RustReallocCount;\nend;")
+                .contains(&delphi_line_endings("function RustReallocationCount: Integer;\nbegin\n  Result := RustReallocCount;\nend;"))
         );
         assert!(generated.unit.contains("LEA RAX, RustUnwindStart"));
         assert!(generated.unit.contains("LEA RAX, RustUnwindEnd"));
-        assert!(generated.unit.contains("{$IFDEF CPUX64}\n  RustUnwindRecordCount;\n{$ENDIF}\n  RustApiGuardCheck;"));
+        assert!(
+            generated
+                .unit
+                .contains(&delphi_line_endings("{$IFDEF CPUX64}\n  RustUnwindRecordCount;\n{$ENDIF}\n  RustApiGuardCheck;"))
+        );
         assert!(generated.unit.contains("Generated bindings require DELPHI_RUST_ALLOCATOR"));
         assert!(generated.layout_check_program.contains("RustLayoutCheck"));
     }
@@ -4812,7 +4873,7 @@ mod tests {
         let generated = generate_unit(&inv.validate(), DelphiConfig { x86_guard: Some(0x1234), ..DelphiConfig::default() }).unwrap();
         assert!(generated.unit.contains("echo_eight_Raw(input: Eight): UInt64"));
         assert!(generated.unit.contains("Move(RawResult, Result, SizeOf(Result))"));
-        assert!(generated.unit.contains("{$IFDEF CPUX86}\nvar\n  RawResult"));
+        assert!(generated.unit.contains(&delphi_line_endings("{$IFDEF CPUX86}\nvar\n  RawResult")));
         assert!(generated.unit.contains("const RustExpectedApiGuard: UInt64 = $0000000000001234"));
         assert!(!generated.unit.contains("case Byte of"));
         assert!(generated.layout_check_program.contains(".SmallValueAddress"));
@@ -5169,7 +5230,7 @@ mod tests {
         assert!(generated.unit.contains("function panic_boundary_probe(input: Integer): Integer; cdecl;"));
         assert!(generated.unit.contains("EDelphiRustPanic = class(Exception)"));
         assert!(generated.unit.contains("EDelphiRustPanicProtocol = class(Exception)"));
-        assert!(generated.unit.contains("{$I unwind_runtime.inc}\n{$I typeinfo.inc}"));
+        assert!(generated.unit.contains(&delphi_line_endings("{$I unwind_runtime.inc}\n{$I typeinfo.inc}")));
         assert!(generated.unit.contains("PanicBuffer: array[0..1023] of Byte"));
         assert!(generated.unit.contains("Normal Rust call returned stale panic diagnostic"));
         assert!(generated.unit.contains("SetString(PanicText, PAnsiChar(@PanicBuffer[0]), Integer(PanicWritten))"));
@@ -5180,25 +5241,21 @@ mod tests {
     fn emits_bounded_token_service_lifecycle_in_order() {
         let generated = generate_unit(&token_service_inventory(), token_service_config()).expect("valid token service lifecycle");
         assert!(generated.unit.contains(
-            "TProofTokenService = class sealed\n  private\n    FToken: Integer;\n  public\n    constructor Create(Mode: Integer);\n    function Call(Mode: Integer): Integer;\n    procedure Close;\n    destructor Destroy; override;\n  end;"
+            &delphi_line_endings("TProofTokenService = class sealed\n  private\n    FToken: Integer;\n  public\n    constructor Create(Mode: Integer);\n    function Call(Mode: Integer): Integer;\n    procedure Close;\n    destructor Destroy; override;\n  end;")
         ));
-        assert!(
-            generated.unit.contains(
-                "inherited Create;\n  FToken := 0;\n  Token := token_service_create_probe(Mode);\n  if Token <= 0 then\n    raise EDelphiRustService.CreateFmt"
-            )
-        );
-        assert!(
-            generated
-                .unit
-                .contains("if FToken <= 0 then\n    raise EDelphiRustService.Create('Rust service is closed');\n  Result := token_service_call_probe(FToken, Mode);")
-        );
-        assert!(generated.unit.contains(
+        assert!(generated.unit.contains(&delphi_line_endings(
+            "inherited Create;\n  FToken := 0;\n  Token := token_service_create_probe(Mode);\n  if Token <= 0 then\n    raise EDelphiRustService.CreateFmt"
+        )));
+        assert!(generated.unit.contains(&delphi_line_endings(
+            "if FToken <= 0 then\n    raise EDelphiRustService.Create('Rust service is closed');\n  Result := token_service_call_probe(FToken, Mode);"
+        )));
+        assert!(generated.unit.contains(&delphi_line_endings(
             "Token := FToken;\n  FToken := 0;\n  Status := token_service_dispose_probe(Token);\n  if Status <> 0 then\n    raise EDelphiRustService.CreateFmt"
-        ));
+        )));
         assert!(
             generated
                 .unit
-                .contains("except\n      on E: EDelphiRustPanic do ;\n    end;\n  finally\n    inherited Destroy;\n  end;")
+                .contains(&delphi_line_endings("except\n      on E: EDelphiRustPanic do ;\n    end;\n  finally\n    inherited Destroy;\n  end;"))
         );
     }
 
@@ -5247,27 +5304,27 @@ mod tests {
                 .unit
                 .contains("RawResult := panic_boundary_service_probe_create_panic_boundary(input, on_create);")
         );
-        assert!(method.contains("try\n    "));
-        assert!(method.contains(
+        assert!(method.contains(&delphi_line_endings("try\r\n    ")));
+        assert!(method.contains(&delphi_line_endings(
             "finally\n    Dec(FCallDepth);\n    if (FCallDepth = 0) and FDestroyPending then\n    begin\n      FDestroyPending := False;\n      Free;\n    end;\n  end;"
-        ));
+        )));
         assert!(generated.unit.contains(
-            "procedure TPanicBoundaryServiceProbe.FreeInstance;\nbegin\n  if (FCallDepth <> 0) or (FHandle <> nil) then\n  begin\n    FDestroyPending := True;\n    Exit;\n  end;\n  inherited FreeInstance;\nend;"
+            &delphi_line_endings("procedure TPanicBoundaryServiceProbe.FreeInstance;\nbegin\n  if (FCallDepth <> 0) or (FHandle <> nil) then\n  begin\n    FDestroyPending := True;\n    Exit;\n  end;\n  inherited FreeInstance;\nend;")
         ));
         assert!(generated.unit.contains("on E: EDelphiRustPanic do ;"));
         assert!(generated.unit.contains(
-            "if (PanicStatus = 0) and (CallbackPending.ExceptionObject <> nil) and (PanicValue.Tag = 0) then panic_boundary_service_probe_destroy_panic_boundary(PanicValue.OkValue);"
+            &delphi_line_endings("if (PanicStatus = 0) and (CallbackPending.ExceptionObject <> nil) and (PanicValue.Tag = 0) then panic_boundary_service_probe_destroy_panic_boundary(PanicValue.OkValue);")
         ));
         assert!(
             generated
                 .unit
-                .contains("if FCallDepth <> 0 then\n  begin\n    FDestroyPending := True;\n    Exit;\n  end;\n  try\n    Clear;")
+                .contains(&delphi_line_endings("if FCallDepth <> 0 then\n  begin\n    FDestroyPending := True;\n    Exit;\n  end;\n  try\n    Clear;"))
         );
         assert_eq!(generated.unit.matches("destructor TPanicBoundaryServiceProbe.Destroy;").count(), 1);
         assert!(generated.unit.contains("panic_boundary_service_probe_reset_panic_boundary(FHandle);"));
         assert!(generated.unit.contains("panic_boundary_service_probe_destroy_panic_boundary_PanicRaw(Token"));
         assert!(generated.unit.contains(
-            "PanicStatus := panic_boundary_service_probe_invoke_callback_panic_boundary_PanicRaw(instance, callbackRaw, @PanicBuffer[0], SizeOf(PanicBuffer), @PanicWritten, @PanicRequired);"
+            &delphi_line_endings("PanicStatus := panic_boundary_service_probe_invoke_callback_panic_boundary_PanicRaw(instance, callbackRaw, @PanicBuffer[0], SizeOf(PanicBuffer), @PanicWritten, @PanicRequired);")
         ));
     }
 
@@ -5541,21 +5598,21 @@ mod tests {
                 .unit
                 .contains("function panic_boundary_many_probe(first: Integer; second: Integer; third: Integer; fourth: Integer; fifth: Integer): Integer; cdecl;")
         );
-        assert!(generated.unit.contains(
+        assert!(generated.unit.contains(&delphi_line_endings(
             "panic_boundary_many_probe_PanicRaw(first, second, third, fourth, fifth, @PanicValue, @PanicBuffer[0], SizeOf(PanicBuffer), @PanicWritten, @PanicRequired)"
-        ));
+        )));
         assert!(generated.unit.contains("function panic_boundary_unsigned_probe(input: Cardinal): Integer; cdecl;"));
         assert!(generated.unit.contains(
-            "function panic_boundary_unsigned_probe_PanicRaw(input: Cardinal; result_out: PRust_Integer; buffer: PRust_Byte; capacity: Cardinal; written: PRust_Cardinal; required_out: PRust_UInt64): Cardinal; cdecl;"
+            &delphi_line_endings("function panic_boundary_unsigned_probe_PanicRaw(input: Cardinal; result_out: PRust_Integer; buffer: PRust_Byte; capacity: Cardinal; written: PRust_Cardinal; required_out: PRust_UInt64): Cardinal; cdecl;")
         ));
         assert!(
             generated
                 .unit
                 .contains("function panic_boundary_mixed_probe(first: Integer; second: Cardinal; third: Integer; fourth: Cardinal; fifth: Integer): Integer; cdecl;")
         );
-        assert!(generated.unit.contains(
+        assert!(generated.unit.contains(&delphi_line_endings(
             "panic_boundary_mixed_probe_PanicRaw(first, second, third, fourth, fifth, @PanicValue, @PanicBuffer[0], SizeOf(PanicBuffer), @PanicWritten, @PanicRequired)"
-        ));
+        )));
     }
 
     #[test]
@@ -5600,16 +5657,16 @@ mod tests {
         );
         assert!(generated.unit.contains("procedure panic_boundary_unit_unsigned_probe(input: Cardinal); cdecl;"));
         assert!(generated.unit.contains(
-            "function panic_boundary_unit_unsigned_probe_PanicRaw(input: Cardinal; buffer: PRust_Byte; capacity: Cardinal; written: PRust_Cardinal; required_out: PRust_UInt64): Cardinal; cdecl;"
+            &delphi_line_endings("function panic_boundary_unit_unsigned_probe_PanicRaw(input: Cardinal; buffer: PRust_Byte; capacity: Cardinal; written: PRust_Cardinal; required_out: PRust_UInt64): Cardinal; cdecl;")
         ));
         assert!(
             generated
                 .unit
                 .contains("procedure panic_boundary_unit_mixed_probe(first: Integer; second: Cardinal; third: Integer; fourth: Cardinal; fifth: Integer); cdecl;")
         );
-        assert!(generated.unit.contains(
+        assert!(generated.unit.contains(&delphi_line_endings(
             "panic_boundary_unit_mixed_probe_PanicRaw(first, second, third, fourth, fifth, @PanicBuffer[0], SizeOf(PanicBuffer), @PanicWritten, @PanicRequired)"
-        ));
+        )));
         assert!(!generated.unit.contains("Result := PanicValue"));
     }
 

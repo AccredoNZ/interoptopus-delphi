@@ -15,5 +15,3 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo doc --workspace --no-deps --locked
-      - if: runner.os == 'Windows'
-        run: pwsh -NoProfile -File tests/test_upstream_macro_regressions.ps1
