@@ -4,6 +4,7 @@ members = [
     "crates/delphi_types",
     "crates/delphi_macros",
     "proof",
+    "tools/proof-runner",
     "runner-template",
     "examples/zlib-rs-delphi",
 ]
