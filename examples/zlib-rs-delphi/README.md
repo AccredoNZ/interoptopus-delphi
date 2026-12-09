@@ -4,7 +4,7 @@ This example compresses and decompresses a Delphi byte array with the direct Rus
 
 ## Build and run
 
-Install Rust 1.97.0 with the `i686-pc-windows-msvc` and `x86_64-pc-windows-msvc` targets, Delphi and MSVC Build Tools. Install the kit with `cargo install rust4delphi --locked`. Version 0.1.2 or later is required.
+Install Rust 1.97.0 with the target matching your build: `x86_64-pc-windows-msvc` for Win64 or `i686-pc-windows-msvc` for Win32. Delphi and MSVC Build Tools are also required. Install the kit with `cargo install rust4delphi --locked`. Version 0.1.2 or later is required.
 
 From this repository's root:
 

@@ -6,6 +6,12 @@ The [rust4delphi kit](https://github.com/AccredoNZ/rust4delphi) prepares the Rus
 
 The [zlib-rs example](https://github.com/AccredoNZ/interoptopus-delphi/tree/main/examples/zlib-rs-delphi) generates Delphi declarations, calls the direct Rust compression API, and builds a Win32 or Win64 EXE with one command.
 
+## Target architectures
+
+By default, a generated unit supports the generator's compiled architecture. Win64 generation needs no Win32 run. The unit rejects compilation for the other Delphi architecture.
+
+For a unit shared by both architectures, pass the Win32 generation's `GeneratedBindings.guard` as `DelphiConfig.x86_guard` when generating on Win64.
+
 ## Delphi static-link symbol limit
 
 DCC32 and DCC64 version `37.0.57242.3601` accept 255-byte ASCII COFF symbol names and reject 256-byte names with `E1028 Bad global symbol definition`. Length excludes the terminating NUL. This applies to internal Rust symbols as well as public entry points: short generated API names do not prevent a dependency's generic function names from exceeding the limit.

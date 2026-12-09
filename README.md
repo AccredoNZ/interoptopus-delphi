@@ -21,7 +21,7 @@ Add Interoptopus to the crate exposing your API, and the Delphi backend to your 
 ```toml
 [dependencies]
 interoptopus = { version = "=0.16.7", features = ["macros"] }
-interoptopus_delphi = "0.1.1"
+interoptopus_delphi = "0.1.2"
 interoptopus_delphi_types = "0.1.1"
 ```
 

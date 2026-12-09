@@ -56,24 +56,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     if (*major, *minor, *patch) < (0, 1, 2) {
         return Err("rust4delphi 0.1.2 or later is required".into());
     }
-    let guard = build.join("x86-api-guard.txt");
-    let targets = if arch == "win32" {
-        &["i686-pc-windows-msvc"][..]
-    } else {
-        &["i686-pc-windows-msvc", "x86_64-pc-windows-msvc"][..]
-    };
-    for target in targets {
-        run(
-            Command::new("cargo")
-                .current_dir(repo)
-                .args(["+1.97.0", "run", "--locked", "--manifest-path"])
-                .arg(example.join("Cargo.toml"))
-                .args(["--target", target, "--bin", "generate", "--"])
-                .arg(&build)
-                .arg(&guard),
-            &results.join(format!("generate-{target}.log")),
-        )?;
-    }
+    let target = if arch == "win32" { "i686-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" };
+    run(
+        Command::new("cargo")
+            .current_dir(repo)
+            .args(["+1.97.0", "run", "--locked", "--manifest-path"])
+            .arg(example.join("Cargo.toml"))
+            .args(["--target", target, "--bin", "generate", "--"])
+            .arg(&build),
+        &results.join(format!("generate-{target}.log")),
+    )?;
     let bindings = fs::read(build.join("ZlibRs.pas"))?;
     if bindings
         .iter()

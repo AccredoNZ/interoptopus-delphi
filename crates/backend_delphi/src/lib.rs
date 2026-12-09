@@ -39,6 +39,8 @@ pub struct DelphiConfig {
     pub rust_object: String,
     pub bindings_include: String,
     pub runtime_include: String,
+    /// Win32 inventory guard for a combined unit generated on Win64.
+    /// Without it, the unit is restricted to the generator's architecture.
     pub x86_guard: Option<u64>,
     pub target: Target,
     /// Optional command to record in the generated file header.
@@ -168,9 +170,6 @@ impl DelphiBackend {
         let compiled_target = if cfg!(target_arch = "x86") { Target::X86 } else { Target::X64 };
         if self.config.target != compiled_target {
             return Err(DelphiError::InvalidInventory("backend target does not match the compiled architecture".to_string()));
-        }
-        if self.config.target == Target::X64 && self.config.x86_guard.is_none() {
-            return Err(DelphiError::InvalidInventory("i686 guard is required before x64 unit emission".to_string()));
         }
         validate_inventory(inventory)?;
         validate_panic_boundary_functions(inventory, &self.config)?;
@@ -1045,6 +1044,7 @@ impl<'a> UnitWriter<'a> {
     }
 
     fn write(mut self) -> Result<String, DelphiError> {
+        let combined = self.config.target == Target::X64 && self.config.x86_guard.is_some();
         for service in self.inventory.services.values() {
             self.service_ctors.extend(service.ctors.iter().copied());
             self.service_methods.extend(service.methods.iter().copied());
@@ -1073,6 +1073,13 @@ impl<'a> UnitWriter<'a> {
         let mut out = String::new();
         out.push_str(&generated_file_header(self.config.regeneration_command.as_deref()));
         writeln!(out, "unit {};", pascal_unit_name(&self.config.unit_name)).unwrap();
+        if !combined {
+            let (cpu, name) = match self.config.target {
+                Target::X86 => ("CPUX86", "Win32"),
+                Target::X64 => ("CPUX64", "Win64"),
+            };
+            writeln!(out, "\n{{$IFNDEF {cpu}}}\n{{$MESSAGE ERROR 'Generated bindings target {name}'}}\n{{$ENDIF}}").unwrap();
+        }
         out.push_str("\ninterface\n\nuses\n  System.SysUtils, System.TypInfo, Winapi.Windows, System.Generics.Collections, System.Generics.Defaults;\n\n");
         out.push_str("{$IFNDEF DELPHI_RUST_ALLOCATOR}\n{$MESSAGE ERROR 'Generated bindings require DELPHI_RUST_ALLOCATOR'}\n{$ENDIF}\n");
         writeln!(out, "{{$L {}}}", self.config.rust_object).unwrap();
@@ -1125,8 +1132,16 @@ impl<'a> UnitWriter<'a> {
             out.push_str("constructor EDelphiRustService.CreateStatus(AStatus: Cardinal);\nbegin\n  Status := AStatus;\n  inherited CreateFmt('Rust native service boundary refused operation with status %d', [AStatus]);\nend;\n\n");
         }
         self.emit_wrappers(&mut out)?;
-        writeln!(out, "{{$IFDEF CPUX64}}\nconst RustExpectedApiGuard: UInt64 = ${:016X};\n{{$ENDIF}}", self.guard).unwrap();
-        writeln!(out, "{{$IFDEF CPUX86}}\nconst RustExpectedApiGuard: UInt64 = ${:016X};\n{{$ENDIF}}", self.config.x86_guard.unwrap_or(self.guard)).unwrap();
+        if combined {
+            writeln!(out, "{{$IFDEF CPUX64}}\nconst RustExpectedApiGuard: UInt64 = ${:016X};\n{{$ENDIF}}", self.guard).unwrap();
+            writeln!(out, "{{$IFDEF CPUX86}}\nconst RustExpectedApiGuard: UInt64 = ${:016X};\n{{$ENDIF}}", self.config.x86_guard.unwrap_or(self.guard)).unwrap();
+        } else {
+            let guard = match self.config.target {
+                Target::X86 => self.config.x86_guard.unwrap_or(self.guard),
+                Target::X64 => self.guard,
+            };
+            writeln!(out, "const RustExpectedApiGuard: UInt64 = ${guard:016X};").unwrap();
+        }
         out.push_str("\nprocedure RustApiGuardCheck;\nvar RustActualApiGuard: UInt64;\nbegin\n  RustActualApiGuard := RustApiGuard;\n  if RustActualApiGuard <> RustExpectedApiGuard then\n    raise Exception.CreateFmt('Rust API guard mismatch in ");
         out.push_str(&pascal_unit_name(&self.config.unit_name));
         out.push_str(": unit $%16.16x, object $%16.16x', [RustExpectedApiGuard, RustActualApiGuard]);\nend;\n\ninitialization\n  System.IsMultiThread := True;\n  if not Assigned(System.TypInfo.GetRecCompareAddrs) then\n    System.TypInfo.GetRecCompareAddrs := @System.TypInfo.GetRecordCompareAddrs;\n  BindImports;\n  EmutlsSlot := FlsAlloc(@ReleaseEmutls);\n  if EmutlsSlot = High(DWORD) then\n    raise Exception.Create('Unable to allocate the Rust emulated TLS slot');\n{$IFDEF CPUX64}\n  RustUnwindRecordCount;\n{$ENDIF}\n  RustApiGuardCheck;\nfinalization\n  if EmutlsSlot <> High(DWORD) then\n    FlsFree(EmutlsSlot);\nend.\n");
@@ -4899,10 +4914,30 @@ mod tests {
         assert_eq!(layout.fields.iter().find(|x| x.name == "WideValue").unwrap().offset, 8);
     }
     #[test]
-    fn rejects_x64_emission_without_i686_guard() {
+    fn default_generation_needs_only_the_compiled_target() {
+        let inventory = inventory();
+        let generated = generate_unit(&inventory, DelphiConfig::default()).expect("native-only generation");
+        let cpu = if cfg!(target_arch = "x86") { "CPUX86" } else { "CPUX64" };
+        let target = if cfg!(target_arch = "x86") { "Win32" } else { "Win64" };
+        let restriction = format!("{{$IFNDEF {cpu}}}\r\n{{$MESSAGE ERROR 'Generated bindings target {target}'}}\r\n{{$ENDIF}}");
+        let position = generated.unit.find(&restriction).expect("compile-time architecture restriction");
+        assert!(position < generated.unit.find("\r\ninterface\r\n").expect("interface"));
+        assert_eq!(generated.unit.matches("const RustExpectedApiGuard:").count(), 1);
+        assert!(generated.unit.contains(&format!("const RustExpectedApiGuard: UInt64 = ${:016X};", generated.guard)));
+    }
+
+    #[test]
+    fn explicit_win32_guard_retains_combined_win64_generation() {
         if cfg!(target_arch = "x86_64") {
-            let error = generate_unit(&inventory(), DelphiConfig::default()).expect_err("missing target guard");
-            assert!(error.to_string().contains("i686 guard is required"));
+            let generated = generate_unit(&inventory(), DelphiConfig { x86_guard: Some(0x1234), ..DelphiConfig::default() }).expect("combined generation");
+            assert!(!generated.unit.contains("Generated bindings target"));
+            assert_eq!(generated.unit.matches("const RustExpectedApiGuard:").count(), 2);
+            assert!(generated.unit.contains("{$IFDEF CPUX86}\r\nconst RustExpectedApiGuard: UInt64 = $0000000000001234;"));
+            assert!(
+                generated
+                    .unit
+                    .contains(&format!("{{$IFDEF CPUX64}}\r\nconst RustExpectedApiGuard: UInt64 = ${:016X};", generated.guard))
+            );
         }
     }
     #[ffi]
