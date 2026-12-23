@@ -53,14 +53,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     let [major, minor, patch] = numbers.as_slice() else {
         return Err("Unrecognized rust4delphi version".into());
     };
-    if (*major, *minor, *patch) < (0, 1, 2) {
-        return Err("rust4delphi 0.1.2 or later is required".into());
+    if (*major, *minor, *patch) < (0, 1, 3) {
+        return Err("rust4delphi 0.1.3 or later is required".into());
     }
     let target = if arch == "win32" { "i686-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" };
     run(
         Command::new("cargo")
             .current_dir(repo)
-            .args(["+1.97.0", "run", "--locked", "--manifest-path"])
+            .args(["+1.99.1", "run", "--locked", "--manifest-path"])
             .arg(example.join("Cargo.toml"))
             .args(["--target", target, "--bin", "generate", "--"])
             .arg(&build),

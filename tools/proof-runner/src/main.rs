@@ -123,7 +123,7 @@ impl Proof {
     }
     fn cargo(&self) -> Command {
         let mut command = Command::new("cargo");
-        command.arg("+1.97.0").current_dir(&self.root);
+        command.arg("+1.99.1").current_dir(&self.root);
         command
     }
 
@@ -371,8 +371,8 @@ impl Proof {
         let version = self.run("kit-version", Command::new(&self.tool).arg("--version"), None)?;
         let version = version.trim().strip_prefix("rust4delphi ").ok_or("Unrecognized kit version")?;
         let parts = version.split('.').map(str::parse::<u32>).collect::<std::result::Result<Vec<_>, _>>()?;
-        if parts.as_slice() < [0, 1, 2].as_slice() {
-            return Err("rust4delphi 0.1.2 or later is required".into());
+        if parts.as_slice() < [0, 1, 3].as_slice() {
+            return Err("rust4delphi 0.1.3 or later is required".into());
         }
         let files = Generated::new(&self.build, "primary");
         self.generate(Arch::Win32, "primary", None, self.unwind)?;

@@ -4847,6 +4847,8 @@ mod tests {
         assert!(generated.unit.contains("external name 'probe_add'"));
         assert!(generated.unit.contains("external name '___api_guard'"));
         assert!(generated.unit.contains("FlsAlloc(@ReleaseEmuTls)"));
+        assert!(generated.unit.contains("{$IF Declared(DelphiRustInitializeTls)}"));
+        assert!(generated.unit.contains("{$IF Declared(DelphiRustInitializeStackCookie)}"));
         assert!(generated.unit.contains(&delphi_line_endings(
             "function RustAllocationCount: Integer;\nfunction RustDeallocationCount: Integer;\nfunction RustReallocationCount: Integer;"
         )));

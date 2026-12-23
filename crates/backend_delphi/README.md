@@ -22,7 +22,7 @@ rust4delphi leaves names of at most 255 bytes unchanged and aliases only longer 
 
 ## Tests
 
-From the workspace root, run `cargo test -p interoptopus_delphi -p interoptopus_delphi_types` with Rust 1.97.0.
+From the workspace root, run `cargo test -p interoptopus_delphi -p interoptopus_delphi_types` with Rust 1.99.1.
 
 The [Delphi host proof](https://github.com/AccredoNZ/interoptopus-delphi/blob/main/proof/README.md) builds the generated unit and links it into Win32 and Win64 Delphi executables.
 

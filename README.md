@@ -12,7 +12,7 @@ The [zlib-rs example](examples/zlib-rs-delphi/) wraps its direct Rust compressio
 cargo run -p zlib-rs-delphi -- win64
 ```
 
-Use `win32` for Win32. Install the kit with `cargo install rust4delphi --locked` before running the example. Requires Rust 1.97, Delphi and MSVC Build Tools.
+Use `win32` for Win32. Install the kit with `cargo install rust4delphi --locked` before running the example. Requires Rust 1.99.1 or later, Delphi and MSVC Build Tools.
 
 ## Generate bindings for your API
 
