@@ -1,6 +1,6 @@
 # Release the Delphi crates
 
-The backend is version 0.1.2. Its supporting types and macros remain at 0.1.1. They depend on published Interoptopus 0.16.7.
+The backend is version 0.1.3. Its supporting types and macros remain at 0.1.1. They depend on published Interoptopus 0.16.7.
 
 ## Review
 

@@ -250,7 +250,18 @@ impl Proof {
                 .arg("RustLayoutCheck.dpr"),
             None,
         )?;
-        self.run(&format!("{name}-run"), &mut Command::new(directory.join("RustLayoutCheck.exe")), None)?;
+        // The kit completes thread-local storage after the Delphi link.
+        let completed = directory.join("RustLayoutCheck-completed.exe");
+        self.run(
+            &format!("{name}-thread-local"),
+            Command::new(&self.tool)
+                .arg("exe")
+                .arg(directory.join("RustLayoutCheck.exe"))
+                .arg(&completed)
+                .arg("0"),
+            None,
+        )?;
+        self.run(&format!("{name}-run"), &mut Command::new(completed), None)?;
         Ok(())
     }
 
