@@ -1144,7 +1144,7 @@ impl<'a> UnitWriter<'a> {
         }
         out.push_str("\nprocedure RustApiGuardCheck;\nvar RustActualApiGuard: UInt64;\nbegin\n  RustActualApiGuard := RustApiGuard;\n  if RustActualApiGuard <> RustExpectedApiGuard then\n    raise Exception.CreateFmt('Rust API guard mismatch in ");
         out.push_str(&pascal_unit_name(&self.config.unit_name));
-        out.push_str(": unit $%16.16x, object $%16.16x', [RustExpectedApiGuard, RustActualApiGuard]);\nend;\n\ninitialization\n  System.IsMultiThread := True;\n  if not Assigned(System.TypInfo.GetRecCompareAddrs) then\n    System.TypInfo.GetRecCompareAddrs := @System.TypInfo.GetRecordCompareAddrs;\n  BindImports;\n  EmutlsSlot := FlsAlloc(@ReleaseEmutls);\n  if EmutlsSlot = High(DWORD) then\n    raise Exception.Create('Unable to allocate the Rust emulated TLS slot');\n{$IFDEF CPUX64}\n  RustUnwindRecordCount;\n{$ENDIF}\n  RustApiGuardCheck;\nfinalization\n  if EmutlsSlot <> High(DWORD) then\n    FlsFree(EmutlsSlot);\nend.\n");
+        out.push_str(": unit $%16.16x, object $%16.16x', [RustExpectedApiGuard, RustActualApiGuard]);\nend;\n\ninitialization\n  System.IsMultiThread := True;\n  if not Assigned(System.TypInfo.GetRecCompareAddrs) then\n    System.TypInfo.GetRecCompareAddrs := @System.TypInfo.GetRecordCompareAddrs;\n  BindImports;\n{$IF Declared(DelphiRustInitializeStackCookie)}\n  DelphiRustInitializeStackCookie;\n{$IFEND}\n{$IF Declared(DelphiRustInitializeTls)}\n  DelphiRustInitializeTls;\n{$ELSE}\n  EmuTlsSlot := FlsAlloc(@ReleaseEmuTls);\n  if EmuTlsSlot = High(DWORD) then\n    raise Exception.Create('Unable to allocate the Rust emulated TLS slot');\n{$IFEND}\n{$IFDEF CPUX64}\n  RustUnwindRecordCount;\n{$ENDIF}\n  RustApiGuardCheck;\nfinalization\n{$IF not Declared(DelphiRustInitializeTls)}\n  if EmuTlsSlot <> High(DWORD) then\n    FlsFree(EmuTlsSlot);\n{$IFEND}\nend.\n");
         Ok(out)
     }
 
@@ -4846,7 +4846,7 @@ mod tests {
         let generated = generate_unit(&inventory(), DelphiConfig { x86_guard: Some(0x1234), ..DelphiConfig::default() }).expect("generator");
         assert!(generated.unit.contains("external name 'probe_add'"));
         assert!(generated.unit.contains("external name '___api_guard'"));
-        assert!(generated.unit.contains("FlsAlloc(@ReleaseEmutls)"));
+        assert!(generated.unit.contains("FlsAlloc(@ReleaseEmuTls)"));
         assert!(generated.unit.contains(&delphi_line_endings(
             "function RustAllocationCount: Integer;\nfunction RustDeallocationCount: Integer;\nfunction RustReallocationCount: Integer;"
         )));
